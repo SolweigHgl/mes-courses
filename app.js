@@ -2,7 +2,7 @@
 /* ===== Mes courses — logique de l'application =====
    Toutes les données restent sur le téléphone (localStorage). Aucun serveur. */
 
-const VERSION = '1.9.0';
+const VERSION = '1.9.1';
 const KEY = 'mes-courses-v2';
 
 /* ---------- Constantes ---------- */
@@ -386,15 +386,24 @@ function buildAdd() {
   const nameI = h('input', { id: 'addname', type: 'text', placeholder: 'Produit…', list: 'names', autocomplete: 'off', enterkeyhint: 'done' });
   const qtyI = h('input', { type: 'text', inputmode: 'decimal', placeholder: 'Qté', 'aria-label': 'Quantité' });
   const unitS = unitSelect('');
-  const add = () => {
+  const add = (suggested) => {
     const n = nameI.value.trim(); if (!n) { nameI.focus(); return; }
-    addToList(n, parseQty(qtyI.value), unitS.value); save();
+    let q = parseQty(qtyI.value), u = unitS.value;
+    if (suggested === true && q == null) { const st = S.stats[stem(n)]; if (st && st.qty != null) { q = st.qty; u = st.unit || ''; } } // comme les produits habituels : dernière quantité achetée
+    addToList(n, q, u); save();
     nameI.value = ''; qtyI.value = ''; unitS.value = '';
     render();
     const next = $('#addname'); if (next) next.focus();
   };
   [nameI, qtyI].forEach(i => i.addEventListener('keydown', e => { if (e.key === 'Enter') add(); }));
-  const el = h('div', { class: 'addform' }, nameI, qtyI, unitS, h('button', { class: 'btn plus', onclick: add, 'aria-label': 'Ajouter' }, ic('plus', 24)));
+  // Toucher une suggestion de la liste ajoute directement le produit (sans valider ensuite) ; on peut le modifier dans la liste.
+  let prev = '';
+  nameI.addEventListener('input', e => {
+    const v = nameI.value.trim(), was = prev; prev = nameI.value;
+    const jump = e.inputType === 'insertReplacementText' || (!e.inputType && nameI.value.length - was.length >= 2);
+    if (jump && knownNames().includes(v)) add(true);
+  });
+  const el = h('div', { class: 'addform' }, nameI, qtyI, unitS, h('button', { class: 'btn plus', onclick: () => add(), 'aria-label': 'Ajouter' }, ic('plus', 24)));
   return el;
 }
 let dockEl = null;
